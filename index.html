@@ -237,6 +237,15 @@ main p,.info .item > span,.sub{text-wrap:pretty}
 .gb-list .gb-d{font-size:12px;color:var(--muted)}
 .gb-list .gb-m{margin-top:4px;font-size:14.5px;line-height:1.7;color:var(--ink-2);white-space:pre-wrap;word-break:break-word}
 .gb-list .gb-x{position:absolute;right:0;top:6px;min-width:44px;min-height:40px;border:0;background:transparent;color:var(--muted);font-size:12.5px;cursor:pointer}
+.gb-del{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px;border-radius:10px;background:rgba(31,30,28,.04)}
+.gb-del input{flex:1 1 140px;min-width:0;box-sizing:border-box;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:15px/1 var(--ko);padding:0 10px}
+.gb-del input:focus{outline:2px solid var(--ink-2);outline-offset:1px}
+.gb-del button{height:38px;padding:0 14px;border-radius:999px;font:14px/1 var(--ko);cursor:pointer}
+.gb-del .gb-c{border:1px solid var(--line);background:transparent;color:var(--ink-2)}
+.gb-del .gb-ok{border:1px solid var(--ink);background:var(--ink);color:var(--paper)}
+.gb-del .gb-ok[disabled]{opacity:.5}
+.gb-del .gb-err{flex-basis:100%;margin:0;font-size:12.5px;color:var(--sun);min-height:0}
+.gb-del .gb-err:empty{display:none}
 .gb-list .gb-empty{border:0;text-align:center;color:var(--muted);font-size:14px}
 .gb-more{display:flex;margin:16px auto 0}
 .gb-more[hidden],.gb-form[hidden],#gbOpen[hidden]{display:none}
@@ -806,7 +815,7 @@ main p,.info .item > span,.sub{text-wrap:pretty}
         var li = document.createElement('li');
         li.innerHTML = '<div class="gb-h"><span class="gb-n"></span><span class="gb-d"></span></div><p class="gb-m"></p><button type="button" class="gb-x">삭제</button>';
         li.querySelector('.gb-n').textContent = it.name; li.querySelector('.gb-d').textContent = fmt(it.at); li.querySelector('.gb-m').textContent = it.msg;
-        li.querySelector('.gb-x').addEventListener('click', function(){ remove(it); });
+        li.querySelector('.gb-x').addEventListener('click', function(){ remove(it, li); });
         listEl.appendChild(li);
       });
       more.hidden = all.length <= shown;
@@ -819,10 +828,23 @@ main p,.info .item > span,.sub{text-wrap:pretty}
       if (!LIVE){ listEl.innerHTML = '<li class="gb-empty">방명록 글은 실제 청첩장 주소에서 보여요.</li>'; return; }
       api('GET').then(function(j){ all = j.items || []; render(); }, function(){ listEl.innerHTML = '<li class="gb-empty">방명록을 불러오지 못했어요. 잠시 후 다시 열어 주세요.</li>'; });
     }
-    function remove(it){
-      var pw = window.prompt('글을 남길 때 적은 비밀번호를 입력해 주세요');
-      if (pw === null) return;
-      api('DELETE', { id: it.id, pw: pw }).then(function(){ all = all.filter(function(x){ return x.id !== it.id; }); render(); toast('글을 지웠어요'); }, function(e){ toast(e.message); });
+    // 2026-12-02 사용자 "삭제할 때 너무 후지다" → 브라우저 기본 입력창 대신 글 아래에 작은 비밀번호 칸이 열림
+    function remove(it, li){
+      var open = listEl.querySelector('.gb-del'); if (open){ var same = open.parentNode === li; open.remove(); if (same) return; }
+      var box = document.createElement('form'); box.className = 'gb-del'; box.setAttribute('novalidate', '');
+      box.innerHTML = '<input type="password" inputmode="numeric" autocomplete="off" placeholder="남길 때 쓴 비밀번호" aria-label="비밀번호"><button type="button" class="gb-c">취소</button><button type="submit" class="gb-ok">삭제</button><p class="gb-err" aria-live="polite"></p>';
+      li.appendChild(box);
+      var inp = box.querySelector('input'), err = box.querySelector('.gb-err'), ok = box.querySelector('.gb-ok');
+      inp.focus();
+      box.querySelector('.gb-c').addEventListener('click', function(){ box.remove(); });
+      box.addEventListener('submit', function(e){
+        e.preventDefault(); err.textContent = '';
+        if (!inp.value){ err.textContent = '비밀번호를 적어 주세요'; inp.focus(); return; }
+        ok.disabled = true;
+        api('DELETE', { id: it.id, pw: inp.value }).then(function(){
+          all = all.filter(function(x){ return x.id !== it.id; }); render(); toast('글을 지웠어요');
+        }, function(e2){ err.textContent = e2.message; inp.select(); ok.disabled = false; });
+      });
     }
     more.addEventListener('click', function(){ shown += 10; render(); });
     // 2026-12-01 사용자: 남기고 싶을 때 버튼을 누르면 입력칸이 열리게
