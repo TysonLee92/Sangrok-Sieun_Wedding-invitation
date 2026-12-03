@@ -83,14 +83,15 @@ a,button{font:inherit;color:inherit}
 .stage > .tag{z-index:5}  /* 2026-12-01 사용자: 태그 글이 검은 리본줄 뒤에 가려짐 → 리본(z 4)보다 앞에 */
 .tag::before{content:"";position:absolute;left:50%;top:-124px;width:1px;height:130px;background:#2a2a2a}
 .tag{top:590px !important}
-.tag{position:absolute;left:300px;top:520px;width:116px;height:160px;background:#FFFFFF;border:1px solid #DCD7CE;box-shadow:0 6px 16px rgba(40,36,30,.18);transform:rotate(-3deg);transform-origin:50% 6px;
+/* 2026-12-03 사용자(휴대폰): 태그가 너무 크고 글귀가 태그 밖으로 넘침 → 태그 약 14% 축소 + 글자 크기를 --tf 배율로 묶고 JS(fitTag)가 넘치면 줄임(기기 글꼴 크기 설정 대응) */
+.tag{position:absolute;left:304px;top:520px;width:100px;height:138px;overflow:hidden;background:#FFFFFF;border:1px solid #DCD7CE;box-shadow:0 6px 16px rgba(40,36,30,.18);transform:rotate(-3deg);transform-origin:50% 6px;
   display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 8px 12px;text-align:center}
 .tag .hole{width:7px;height:7px;border-radius:50%;border:1px solid #A8A399}
 /* 제목 'To. 소중한 당신께'가 '당신/께'로 끊기지 않게 한 줄 */
-.tag .to{font-family:var(--en);font-style:italic;font-size:12px;line-height:1.3;color:var(--ink);white-space:nowrap}
-.tag .to small{white-space:normal}
-.tag .to small{display:block;font-family:var(--ko);font-style:normal;font-size:8.5px;line-height:1.6;color:var(--muted);margin-top:6px}
-.tag .ss{font-family:'Pinyon Script',var(--en);font-size:17px;line-height:1;color:var(--ink);border-top:1px solid #D3CEC4;padding-top:6px;width:64px}
+.tag .to{font-family:var(--en);font-style:italic;font-size:calc(10.5px * var(--tf,1));line-height:1.3;color:var(--ink);white-space:nowrap;max-width:100%}
+.tag .to small{white-space:nowrap}
+.tag .to small{display:block;font-family:var(--ko);font-style:normal;font-size:calc(7.4px * var(--tf,1));line-height:1.55;color:var(--muted);margin-top:5px}
+.tag .ss{font-family:'Pinyon Script',var(--en);font-size:calc(15px * var(--tf,1));line-height:1;color:var(--ink);border-top:1px solid #D3CEC4;padding-top:5px;width:56px}
 .intro .hint{position:absolute;z-index:2;left:0;right:0;bottom:calc(9% + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--muted);letter-spacing:.04em;opacity:0}
 @media (prefers-reduced-motion: reduce){ .intro{transition:none} }
 
@@ -515,7 +516,17 @@ main p,.info .item > span,.sub{text-wrap:pretty}
     box.style.width = (794 * K) + 'px'; box.style.height = (780 * K) + 'px';
     box.style.left = ((window.innerWidth - 794 * K) / 2) + 'px';
     box.style.top = ((window.innerHeight - 780 * K) / 2 + 10) + 'px';
+    fitTag();
   }
+  // 태그 글귀가 태그 밖으로 넘치면(기기 글꼴 크기·대체 글꼴 차이) 글자 배율을 줄여 안에 맞춘다.
+  function fitTag(){
+    var t = document.getElementById('tag'); if (!t) return;
+    var to = t.querySelector('.to'), sm = t.querySelector('.to small'), f = 1;
+    t.style.setProperty('--tf', '1');
+    function over(){ return to.scrollWidth > to.clientWidth + 1 || (sm && sm.scrollWidth > sm.clientWidth + 1) || t.scrollHeight > t.clientHeight + 1; }
+    while (over() && f > 0.55) { f = Math.round((f - 0.05) * 100) / 100; t.style.setProperty('--tf', String(f)); }
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTag);
   function finish(){
     if (done) return; done = true;
     intro.getAnimations({ subtree: true }).forEach(function(a){ a.cancel(); });
