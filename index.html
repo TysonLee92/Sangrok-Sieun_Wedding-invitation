@@ -44,7 +44,8 @@ a,button{font:inherit;color:inherit}
 .intro .kicker{position:absolute;z-index:2;left:0;right:0;top:calc(14% + env(safe-area-inset-top,0px));text-align:center;font-family:var(--en);font-style:italic;font-size:16px;color:var(--muted);letter-spacing:.04em;opacity:0}
 .stage-box{position:absolute;left:0;top:0;border:0;padding:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:0 0}
 .stage{position:absolute;left:0;top:0;width:794px;height:780px;transform-origin:0 0}
-.card-clip{position:absolute;left:0;top:0;width:794px;height:780px;z-index:2;clip-path:inset(-2000px 0 91px 0)}
+/* 2026-12-03 사용자(휴대폰): 리본 풀리기 전 앞판 아래로 'Save the date' 글자가 보임 → 속지를 앞판 아래끝(330+325=655)에서 자름(780-655=125) */
+.card-clip{position:absolute;left:0;top:0;width:794px;height:780px;z-index:2;clip-path:inset(-2000px 0 125px 0)}
 .card{position:absolute;left:75px;top:342px;width:643px;height:600px;background:#fff;box-shadow:0 2px 6px rgba(40,36,30,.10),0 14px 30px rgba(40,36,30,.12);transform-origin:0 0}
 .card .ph-top{height:292px;overflow:hidden;border-radius:4px}
 .card .ph-top img{width:100%;height:100%;object-fit:cover}
@@ -52,14 +53,16 @@ a,button{font:inherit;color:inherit}
 .card .sd{font-family:var(--en);font-size:27px;line-height:1.1;font-variation-settings:'opsz' 28}
 .card .sd i{font-family:'Pinyon Script',var(--en);font-style:normal;font-size:25px;margin:0 1px}
 .card .dt{font-family:var(--en);font-size:64px;line-height:1;font-variation-settings:'opsz' 40}
-.card .lt{font-size:10.5px;line-height:1.85;color:#2A2926;margin-top:6px}
-.card .wh{font-size:11px;line-height:1.75}
+/* 2026-12-03 사용자(휴대폰): 편지 속 부모님 줄이 칸을 넘어 아래로 꺾임 → 줄바꿈 금지 + 글자 배율 --cf(넘치면 JS fitCard가 줄임) */
+.card .lt{font-size:calc(10.5px * var(--cf,1));line-height:1.85;color:#2A2926;margin-top:6px;white-space:nowrap}
+.card .wh{font-size:calc(11px * var(--cf,1));line-height:1.75;white-space:nowrap}
+.card .txt > *{min-width:0}
 .card .nm{display:flex}
-.card .nm div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 16px}
+.card .nm div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 12px;white-space:nowrap}
 .card .nm div:first-child{padding-left:0}
 .card .nm div+div{border-left:1px solid #CFCFCF}
-.card .nm small{font-size:10px;color:#4A4945}
-.card .nm b{font-weight:400;font-size:15px;letter-spacing:.12em}
+.card .nm small{font-size:calc(10px * var(--cf,1));color:#4A4945}
+.card .nm b{font-weight:400;font-size:calc(15px * var(--cf,1));letter-spacing:.12em}
 /* 띠지(앞판 86mm·뒷판 95mm) — 종이 시안 그대로 */
 .sleeve-back{position:absolute;left:0;top:330px;width:794px;height:359px;z-index:1;background:#fff;box-shadow:0 12px 30px rgba(40,36,30,.16),0 1px 3px rgba(40,36,30,.08)}
 .flap{position:absolute;left:0;top:330px;width:794px;height:325px;z-index:3;transform-origin:50% 0;transform-style:preserve-3d}
@@ -516,7 +519,15 @@ main p,.info .item > span,.sub{text-wrap:pretty}
     box.style.width = (794 * K) + 'px'; box.style.height = (780 * K) + 'px';
     box.style.left = ((window.innerWidth - 794 * K) / 2) + 'px';
     box.style.top = ((window.innerHeight - 780 * K) / 2 + 10) + 'px';
-    fitTag();
+    fitTag(); fitCard();
+  }
+  // 속지 글(편지 문장·일시·부모님 줄)이 칸을 넘으면 글자 배율을 줄여 한 줄에 맞춘다(기기 글꼴 크기 설정 대응).
+  function fitCard(){
+    var c = document.getElementById('cardTxt'); if (!c) return;
+    var els = c.querySelectorAll('.lt, .wh, .nm'), f = 1;
+    c.style.setProperty('--cf', '1');
+    function over(){ for (var i = 0; i < els.length; i++) if (els[i].scrollWidth > els[i].clientWidth + 1) return true; return c.scrollHeight > c.clientHeight + 1; }
+    while (over() && f > 0.6) { f = Math.round((f - 0.04) * 100) / 100; c.style.setProperty('--cf', String(f)); }
   }
   // 태그 글귀가 태그 밖으로 넘치면(기기 글꼴 크기·대체 글꼴 차이) 글자 배율을 줄여 안에 맞춘다.
   function fitTag(){
@@ -526,7 +537,7 @@ main p,.info .item > span,.sub{text-wrap:pretty}
     function over(){ return to.scrollWidth > to.clientWidth + 1 || (sm && sm.scrollWidth > sm.clientWidth + 1) || t.scrollHeight > t.clientHeight + 1; }
     while (over() && f > 0.55) { f = Math.round((f - 0.05) * 100) / 100; t.style.setProperty('--tf', String(f)); }
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTag);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitTag(); fitCard(); });
   function finish(){
     if (done) return; done = true;
     intro.getAnimations({ subtree: true }).forEach(function(a){ a.cancel(); });
