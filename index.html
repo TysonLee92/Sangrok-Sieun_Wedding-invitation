@@ -805,18 +805,41 @@ main p,.info .item > span,.sub{text-wrap:pretty}
     });
   }
   var lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg'), cur = 0;
-  // 크게 보기: 먼저 1600px(NN.jpg)를 바로 보여 주고, 고화질 원본급(NN_o.jpg, 25MB 이하)을 받아지면 바꿔 끼움(2026-11-29 사용자 "원본 그대로·고화질")
-  var lbHint = document.getElementById('lbHint'), hqReq = null;
-  function show(i){ cur = (i + PHOTOS.length) % PHOTOS.length; var me = cur, base = PHOTOS[me];
-    lbImg.src = base + '.jpg'; lbImg.alt = '사진 ' + (me+1) + ' / ' + PHOTOS.length;
-    if (hqReq){ hqReq.onload = hqReq.onerror = null; hqReq.src = ''; }
-    lbHint.textContent = (me+1) + ' / ' + PHOTOS.length + ' · 고화질 불러오는 중…';
-    hqReq = new Image();
-    hqReq.onload = function(){ if (cur === me){ lbImg.src = hqReq.src; lbHint.textContent = (me+1) + ' / ' + PHOTOS.length + ' · 고화질 · 두 손가락으로 확대'; } };
-    hqReq.onerror = function(){ if (cur === me) lbHint.textContent = (me+1) + ' / ' + PHOTOS.length; };
-    hqReq.src = base + '_o.jpg';
-    var nx = new Image(); nx.src = PHOTOS[(me + 1) % PHOTOS.length] + '.jpg'; }
-  function openLb(i){ show(i); if (lb.showModal) lb.showModal(); else lb.setAttribute('open',''); }
+  // 크게 보기: 먼저 1600px(NN.jpg)를 바로 보여 주고, 고화질(NN_h.jpg, 긴 변 3200px·장당 약 1MB)이 받아지면 바꿔 끼움
+  // (2026-12-06: 원본 NN_o.jpg(장당 약 20MB)가 넷플리파이 무료 전송 한도를 소진해 사이트가 일시정지됨 → 원본 대신 3200px, make_gallery_h.py로 생성)
+  // 2026-12-06 사용자: 아래 안내는 번호(n / N)만, '고화질·두 손가락으로 확대' 문구 없음. 넘길 때 버벅임 줄이기:
+  //  ① 사진 칸이 화면에 가까워지면 모든 사진의 고화질을 갤러리 순서대로 2장씩 미리 받아 둠
+  //     (2026-12-06 사용자 "다 받는게 좋을거 같에. 실상 다들 올라간 모든 사진을 다보거든")
+  //  ② 아직 못 받은 사진을 열면 1600px를 먼저 보여 주고, 고화질은 디코딩(decode)이 끝난 뒤에 바꿔 끼움(멈칫 방지)
+  var lbHint = document.getElementById('lbHint'), HQ = {}, allOn = false;
+  // 미리 받기는 낮은 우선순위(low)로 → 첫 화면·사진 목록 로딩을 방해하지 않음. 지금 연 사진은 보통 우선순위
+  function hq(base, low){ var im = HQ[base]; if (!im){ im = HQ[base] = new Image(); im.decoding = 'async'; if (low) im.fetchPriority = 'low'; im.src = base + '_h.jpg'; } return im; }
+  function ready(im){ return im.complete && im.naturalWidth > 0; }
+  function preloadAll(){ if (allOn || !PHOTOS.length) return; allOn = true; var k = 0;
+    function one(){ while (k < PHOTOS.length && HQ[PHOTOS[k]]) k++;   // 이미 받기 시작한 사진(열어 본 사진)은 건너뜀
+      if (k >= PHOTOS.length) return; var im = hq(PHOTOS[k++], true);
+      im.addEventListener('load', one); im.addEventListener('error', one); }   // 한 장 끝나면 다음 장(동시에 2장)
+    one(); one(); }
+  // 시작 시점: 사진 칸이 화면에 보이는 채로 1초 머물 때(또는 사진을 눌렀을 때).
+  // '오시는 길'만 보러 스크롤로 지나가거나 메뉴로 건너뛰는 하객은 고화질(약 16MB)을 받지 않음(2026-12-06 사용자 "장소만 볼 사람들도 분명히 있을거니까")
+  if ('IntersectionObserver' in window && PHOTOS.length){
+    var galTimer = null;
+    var galIO = new IntersectionObserver(function(es){
+      var vis = es.some(function(e){ return e.isIntersecting; });
+      if (vis && !galTimer) galTimer = setTimeout(function(){ galIO.disconnect(); preloadAll(); }, 1000);
+      else if (!vis && galTimer){ clearTimeout(galTimer); galTimer = null; }
+    }, { threshold: 0.2 });
+    galIO.observe(gal);
+  }
+  function show(i){ var n = PHOTOS.length; cur = (i + n) % n; var me = cur, base = PHOTOS[me], h = hq(base);
+    lbImg.src = ready(h) ? h.src : base + '.jpg'; lbImg.alt = '사진 ' + (me+1) + ' / ' + n;
+    lbHint.textContent = (me+1) + ' / ' + n;
+    if (!ready(h)){
+      var done = h.decode ? h.decode() : new Promise(function(ok, no){ h.addEventListener('load', ok); h.addEventListener('error', no); });
+      done.then(function(){ if (cur === me) lbImg.src = h.src; }, function(){});   // 고화질을 못 받으면 1600px 그대로
+    }
+    hq(PHOTOS[(me + 1) % n]); }   // 다음 사진은 순서를 기다리지 않고 바로 받기
+  function openLb(i){ preloadAll(); show(i); if (lb.showModal) lb.showModal(); else lb.setAttribute('open',''); }
   document.getElementById('lbPrev').addEventListener('click', function(){ show(cur-1); });
   document.getElementById('lbNext').addEventListener('click', function(){ show(cur+1); });
   document.getElementById('lbClose').addEventListener('click', function(){ lb.close ? lb.close() : lb.removeAttribute('open'); });
